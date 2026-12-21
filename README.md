@@ -207,4 +207,4 @@ They have not been tried on real LEDs yet.
 ## License
 
 MIT, see `LICENSE`. The LED output files (`src/SmartPixelStrip*`, `src/rp2040_pio.h`) keep their own license,
-the LGPL version 3 or later, as stated at the top of each file.
+the LGPL version 3 or later, as stated at the top of each file (full text in `src/LICENSE-LGPL-3.0.txt`).

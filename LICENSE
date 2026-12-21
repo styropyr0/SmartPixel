@@ -22,5 +22,5 @@ SOFTWARE.
 
 The LED output files src/SmartPixelStrip*, src/rp2040_pio.h are not covered by
 the license above. They keep their own license, the GNU Lesser General Public
-License version 3 or later (https://www.gnu.org/licenses/lgpl-3.0.html), as stated
-at the top of each of those files.
+License version 3 or later, as stated at the top of each of those files. The full text is in
+src/LICENSE-LGPL-3.0.txt.

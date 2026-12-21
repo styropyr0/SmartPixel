@@ -4,7 +4,7 @@
  * CH32 @48MHz by Maxint-RD.
  *
  * Part of the Adafruit_NeoPixel library, free software under the GNU Lesser General Public
- * License, version 3 or later, and distributed without any warranty. See https://www.gnu.org/licenses/lgpl-3.0.html.
+ * License, version 3 or later, and distributed without any warranty. See LICENSE-LGPL-3.0.txt in this folder.
  */
 
 #include "SmartPixelStrip.h"
