@@ -6,7 +6,7 @@ NeoPixel strips works on it too.
 
 The graphics part has no dependencies. The frame goes out through a small `SmartPixelDriver` interface, and
 `SmartPixelNeoPixel.h` is a ready-made driver for WS2812 / SK6812 LEDs. The LED timing code is part of the
-library (`SmartPixelStrip.*`), so no other library needs to be installed. It is licensed under the LGPL, see `COPYING`.
+library (`SmartPixelStrip.*`), so no other library needs to be installed. Those files keep their LGPL license, the rest of the library is MIT.
 
 ```cpp
 #include <SmartPixel.h>
@@ -203,3 +203,8 @@ buffer overruns on a compiler without sanitizers.
 compiles all the examples for the Uno, Mega, ESP32 and ESP8266. A sketch that no longer fits on an Uno fails there.
 
 They have not been tried on real LEDs yet.
+
+## License
+
+MIT, see `LICENSE`. The LED output files (`src/SmartPixelStrip*`, `src/rp2040_pio.h`) keep their own license,
+the LGPL version 3 or later, as stated at the top of each file.
