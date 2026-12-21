@@ -1,12 +1,25 @@
 # SmartPixel
 
+[![CI](https://github.com/styropyr0/SmartPixel/actions/workflows/ci.yml/badge.svg)](https://github.com/styropyr0/SmartPixel/actions/workflows/ci.yml)
+
 Use a chain of addressable LEDs as a screen. You tell it how many columns and rows there are and how the
 chain is wired, then draw with x,y coordinates. It also has the usual NeoPixel strip API, so code written for
 NeoPixel strips works on it too.
 
 The graphics part has no dependencies. The frame goes out through a small `SmartPixelDriver` interface, and
 `SmartPixelNeoPixel.h` is a ready-made driver for WS2812 / SK6812 LEDs. The LED timing code is part of the
-library (`SmartPixelStrip.*`), so no other library needs to be installed. Those files keep their LGPL license, the rest of the library is MIT.
+library (`SmartPixelStrip.*`), so no other library needs to be installed.
+
+## Install
+
+Download the repository as a ZIP from GitHub and use *Sketch > Include Library > Add .ZIP Library* in the Arduino IDE,
+or clone it into your Arduino `libraries` folder:
+
+    git clone https://github.com/styropyr0/SmartPixel.git
+
+Then open one of the examples under *File > Examples > SmartPixel*. It works on AVR (Uno, Nano, Mega), ESP32,
+ESP8266 and other boards that the bundled LED driver supports. The Uno needs a few special settings, see
+[Arduino Uno, Nano and other small boards](#arduino-uno-nano-and-other-small-boards).
 
 ```cpp
 #include <SmartPixel.h>
@@ -34,7 +47,7 @@ void setup()
 | `setPixelColor(n, r, g, b)` / `(n, r, g, b, w)` / `(n, color)` | same, n counts along the chain |
 | `getPixelColor(n)`, `numPixels()` | same |
 | `fill(color, first, count)` | same |
-| `setBrightness`, `getBrightness` | same, but applied on output so you never lose color quality |
+| `setBrightness`, `getBrightness` | same, but applied on output so you never lose color quality (on AVR it is applied as colors are drawn, see the Uno section) |
 | `Color(r,g,b)`, `Color(r,g,b,w)`, `ColorHSV` | same, same 0xWWRRGGBB packing |
 | `gamma8`, `gamma32`, `sine8` | same |
 | `rainbow(firstHue, reps, sat, val, gammify)` | same |
@@ -50,7 +63,7 @@ void setup()
 - Several panels chained together (`setTiles`), rotation (`setRotation`) and flipping (`setMirror`)
 - Lines, rectangles, circles, triangles (outline and filled)
 - Text with the built in 5x7 font, numbers, 1 bit bitmaps, RGB565 images (PROGMEM works)
-- `scroll`, `fade`, `mix`, `scale`, `Wheel`
+- `scroll` (allocates a temporary copy of the frame, avoid it on an Uno), `fade`, `mix`, `scale`, `Wheel`
 - Gamma on output (`setGamma`) and a current limit (`setMaxMilliamps`)
 - 47 ready-made animation presets (18 of them on an Uno, see below) with speed, intensity, palette, colors and direction controls
   (see [Animation presets](#animation-presets))
@@ -113,7 +126,8 @@ Presets that follow the chain (`CHASE`, `SCANNER`, `BALLS`...) work on any strip
 and y (`PLASMA`, `RIPPLE`...) also work on a single row. `FIRE`, `MATRIX`, `RAIN`, `SNOW`, `EQUALIZER` and
 `BALLS` turn a single strip into one column that runs along the strip.
 
-The player can fade between presets and shuffle them:
+The player can fade between presets and shuffle them. The fade covers the whole frame, so presets that leave
+trails fade out cleanly too:
 
 ```cpp
 player.add(fire, 8000);          // ms each, 0 = until it finishes
@@ -126,6 +140,17 @@ player.setShuffle(true);
 See the `EffectsShowcase` (control everything from the Serial Monitor) and `EffectsPlaylist` examples.
 Each preset keeps a few bytes of state (about 100 bytes per `SPEffects` object), and `FIRE`, `MATRIX`, `RAIN`, `SNOW`, `EQUALIZER` and `LIFE` allocate
 a small buffer (about one byte per LED for fire and life, a few bytes per column for the others) while they run.
+
+## Examples
+
+| Example | What it shows |
+|---|---|
+| `HelloGrid` | shapes and text on a panel |
+| `LinearChase` | a chase on a single strip, a good first test of your wiring |
+| `AnimationPlayer` | a playlist of scrolling text, rainbow and fire with the classic `SPAnimation` classes |
+| `EffectsShowcase` | every preset, controlled from the Serial Monitor (speed, color, palette, direction...) |
+| `EffectsPlaylist` | presets with their own settings, fading into each other in random order |
+| `NeoPixelCompat` | the NeoPixel strip calls on the same object |
 
 ## Wiring layouts
 
@@ -183,9 +208,24 @@ brightness low instead. `FIRE` also needs one byte per LED while it runs, the ot
 Rough RAM use of a 16x16 panel on an Uno: 768 bytes for the frame, 256 for fire, 100 or so for the animation objects, and the
 Arduino core and `Serial` take about 250. The Uno has 2048, so a panel much bigger than 16x16 will not fit.
 
+## ESP32 and ESP8266
+
+Nothing blocks for long: animations draw one frame per `update()` call, so keep `update()` in `loop()` and the Wi-Fi
+and watchdog tasks keep running. Only `show()` is blocking, it sends the frame with interrupts off. The presets that
+touch every pixel (plasma, noise, ripple...) call `yield()` between rows, so a large panel on an ESP8266 does not
+starve the Wi-Fi stack. Boards that do not need it compile it away.
+
 ## Memory
 
 The frame lives in RAM: 3 bytes per LED, 4 for RGBW (on AVR it is the strip's own memory, see above). A 16x16 panel needs 768 bytes, a 32x32 about 3 KB.
+
+## Writing your own driver
+
+Anything that can show a frame works: derive from `SmartPixelDriver`, implement `setPixel(index, r, g, b, w)` and
+`show()`, and pass it to `SmartPixel` instead of `SmartPixelNeoPixel`. Optional functions cover the white channel,
+changing the length, the pin and `pixelMemory()`, which lets a driver hand over its own pixel memory so the frame is
+not kept twice. A driver that prints the frame to the Serial Monitor or sends it over the network is a good way to
+test a sketch without LEDs.
 
 ## Tests
 
@@ -202,7 +242,10 @@ buffer overruns on a compiler without sanitizers.
 `.github/workflows/ci.yml` runs this on every push and pull request on GitHub, once more with the sanitizers, and
 compiles all the examples for the Uno, Mega, ESP32 and ESP8266. A sketch that no longer fits on an Uno fails there.
 
-They have not been tried on real LEDs yet.
+## Status
+
+The library is tested on a PC with a fake driver and compiles for the Uno, Mega, ESP32 and ESP8266. It has not been
+tried on real LEDs yet, so timing and wiring on real hardware are still to be confirmed. Bug reports are welcome.
 
 ## License
 
