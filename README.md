@@ -1,6 +1,15 @@
 # SmartPixel
 
-[![CI](https://github.com/styropyr0/SmartPixel/actions/workflows/ci.yml/badge.svg)](https://github.com/styropyr0/SmartPixel/actions/workflows/ci.yml)
+[![CI](https://github.com/styropyr0/SmartPixel/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/styropyr0/SmartPixel/actions/workflows/ci.yml)
+[![Remote control](https://github.com/styropyr0/SmartPixel/actions/workflows/remote.yml/badge.svg?branch=master)](https://github.com/styropyr0/SmartPixel/actions/workflows/remote.yml)
+[![Examples](https://github.com/styropyr0/SmartPixel/actions/workflows/examples.yml/badge.svg?branch=master)](https://github.com/styropyr0/SmartPixel/actions/workflows/examples.yml)
+[![Arduino lint](https://github.com/styropyr0/SmartPixel/actions/workflows/lint.yml/badge.svg?branch=master)](https://github.com/styropyr0/SmartPixel/actions/workflows/lint.yml)
+
+[![Version](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2Fstyropyr0%2FSmartPixel%2Fmaster%2Flibrary.properties&search=version%3D%28.%2B%29&replace=%241&label=version)](library.properties)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![Boards](https://img.shields.io/badge/boards-AVR%20%7C%20ESP8266%20%7C%20ESP32-00979D)](#install)
+[![Last commit](https://img.shields.io/github/last-commit/styropyr0/SmartPixel)](https://github.com/styropyr0/SmartPixel/commits/master)
+[![Open issues](https://img.shields.io/github/issues/styropyr0/SmartPixel)](https://github.com/styropyr0/SmartPixel/issues)
 
 Use a chain of addressable LEDs as a screen. You tell it how many columns and rows there are and how the
 chain is wired, then draw with x,y coordinates. It also has the usual NeoPixel strip API, so code written for
@@ -215,6 +224,18 @@ and watchdog tasks keep running. Only `show()` is blocking, it sends the frame w
 touch every pixel (plasma, noise, ripple...) call `yield()` between rows, so a large panel on an ESP8266 does not
 starve the Wi-Fi stack. Boards that do not need it compile it away.
 
+## Control from your phone (ESP8266 and ESP32)
+
+`examples/RemoteControl` turns an ESP8266 or an ESP32 into a networked panel that the SmartPixel Controller Android app drives over
+Wi-Fi: pick presets and palettes, build playlists, scroll text, paint pixels live and stream images. Set the pin
+at the top of the sketch, flash it, and enter the six digit PIN that the serial monitor prints (and a panel at least 7 rows
+tall scrolls, once its size is known) in the app. The app then asks for the size of the panel and the board remembers it. The PIN starts an X25519 key exchange that hands the phone a random 128-bit key. From then
+on UDP and TCP traffic is encrypted and authenticated with AES-128-GCM and a key derived per session from that key. If the board cannot join a network it opens its own one, `SmartPixel-XXXX`. The wire format is in
+[docs/REMOTE_PROTOCOL.md](docs/REMOTE_PROTOCOL.md). The sketch compiles to nothing on other boards.
+The default LED pin is GPIO4 on an ESP8266 (D2 on a NodeMCU) and GPIO16 on an ESP32; change `LED_PIN` at the top of the
+sketch. On an ESP8266 the crypto is the BearSSL of the core, on an ESP32 it is mbedTLS (hardware accelerated) with the small
+X25519 in `SPCurve25519.h`, and both speak the same protocol, so the app does not care which board it finds.
+
 ## Memory
 
 The frame lives in RAM: 3 bytes per LED, 4 for RGBW (on AVR it is the strip's own memory, see above). A 16x16 panel needs 768 bytes, a 32x32 about 3 KB.
@@ -241,6 +262,8 @@ buffer overruns on a compiler without sanitizers.
 
 `.github/workflows/ci.yml` runs this on every push and pull request on GitHub, once more with the sanitizers, and
 compiles all the examples for the Uno, Mega, ESP32 and ESP8266. A sketch that no longer fits on an Uno fails there.
+The remote control firmware has its own PC tests (`bash test/remote/run_tests.sh <esp8266 core folder>`), which use the
+BearSSL source from the ESP8266 core and compare the crypto with vectors from `test/remote/vectors.py`.
 
 ## Status
 

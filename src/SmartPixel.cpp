@@ -274,10 +274,9 @@ void SmartPixel::show()
     for (uint32_t i = 0; i < n; i++)
     {
         const uint8_t *p = buf + i * bpp;
-        uint8_t r = (p[0] * factor) >> 8;
-        uint8_t g = (p[1] * factor) >> 8;
-        uint8_t b = (p[2] * factor) >> 8;
-        uint8_t w = bpp == 4 ? (p[3] * factor) >> 8 : 0;
+        uint8_t r = p[0], g = p[1], b = p[2], w = bpp == 4 ? p[3] : 0;
+        // Gamma first, then the brightness. The other way round a dim panel has only two or three levels left per
+        // channel, and orange, for example, comes out as plain red.
         if (gammaOn)
         {
             r = gamma8(r);
@@ -285,6 +284,10 @@ void SmartPixel::show()
             b = gamma8(b);
             w = gamma8(w);
         }
+        r = (r * factor) >> 8;
+        g = (g * factor) >> 8;
+        b = (b * factor) >> 8;
+        w = (w * factor) >> 8;
         drv.setPixel(i, r, g, b, w);
     }
     drv.show();

@@ -81,6 +81,12 @@ public:
     bool setTiles(uint16_t tileW, uint16_t tileH, uint8_t tileLayout = SP_TOP_LEFT | SP_ROW_MAJOR | SP_PROGRESSIVE);
 
     /**
+     * @brief Changes how the chain is wired, for example SP_TOP_LEFT | SP_ROW_MAJOR | SP_ZIGZAG.
+     * @note The picture in the frame stays as it is, only the position of each pixel on the LEDs changes.
+     */
+    void setLayout(uint8_t newLayout) { layout = newLayout; }
+
+    /**
      * @brief Rotates the drawing area.
      * @param r 0, 1, 2 or 3 for 0, 90, 180 or 270 degrees.
      * @note With 90 or 270 width() and height() swap places.

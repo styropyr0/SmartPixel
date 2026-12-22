@@ -1,0 +1,29 @@
+name: Remote control
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  # The remote control firmware (encryption, handshake, commands, streaming) runs on a PC against the same BearSSL code
+  # the ESP8266 core ships, and its crypto is compared with vectors from an independent Python implementation.
+  remote-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: arduino/setup-arduino-cli@v2
+
+      - name: ESP8266 core
+        run: |
+          arduino-cli core update-index --additional-urls https://arduino.esp8266.com/stable/package_esp8266com_index.json
+          arduino-cli core install esp8266:esp8266 --additional-urls https://arduino.esp8266.com/stable/package_esp8266com_index.json
+
+      - name: Tests
+        run: bash test/remote/run_tests.sh "$(ls -d $HOME/.arduino15/packages/esp8266/hardware/esp8266/*/)"
+
+      - name: Test vectors match the reference implementation
+        run: |
+          pip install cryptography
+          python test/remote/vectors.py | grep -q "key_to_device = 8309e2f4a88414246447488604773e2c"

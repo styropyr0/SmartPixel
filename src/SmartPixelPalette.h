@@ -27,8 +27,18 @@ enum SPPaletteId
     SP_PAL_POLICE,
     SP_PAL_VU,
     SP_PAL_COUNT,
+    SP_PAL_USER = 200, // your own palettes are SP_PAL_USER, SP_PAL_USER + 1 and so on, see SPPalettes::setUser()
     SP_PAL_AUTO = 255
 };
+
+/** How many palettes of your own there can be. Each takes a few bytes of RAM, so the small AVR boards start with none. */
+#ifndef SP_USER_PALETTES
+#if defined(__AVR__)
+#define SP_USER_PALETTES 0
+#else
+#define SP_USER_PALETTES 8
+#endif
+#endif
 
 class SPPalettes
 {
@@ -44,6 +54,17 @@ public:
      * Use it for things that have a natural low to high scale, like heat or a level.
      */
     static SPColor ramp(uint8_t id, uint8_t pos);
+
+    /**
+     * @brief Makes a palette of your own, which is then used like the others with the id SP_PAL_USER + slot.
+     * @param slot 0 to SP_USER_PALETTES - 1.
+     * @param stops Four bytes per color: position (0 to 255, rising), red, green, blue. Not copied, it has to stay in memory.
+     * @param count Number of colors, 0 takes the palette away.
+     */
+    static void setUser(uint8_t slot, const uint8_t *stops, uint8_t count);
+
+    /** @brief True if the id is a built-in palette or one of your own that has been set. */
+    static bool exists(uint8_t id);
 
     /** @brief Name of a palette. On AVR this is a flash string, which Serial.print() and String accept. */
     static SPName name(uint8_t id);

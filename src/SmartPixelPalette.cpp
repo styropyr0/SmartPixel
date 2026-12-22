@@ -27,8 +27,60 @@ static const uint8_t PROGMEM kCount[SP_PAL_COUNT] = {0, 5, 5, 5, 5, 5, 5, 5, 4, 
 static const uint16_t kCyclic = (1u << SP_PAL_RAINBOW) | (1u << SP_PAL_CLOUD) | (1u << SP_PAL_PARTY) | (1u << SP_PAL_AURORA) |
                                 (1u << SP_PAL_CANDY) | (1u << SP_PAL_NEON) | (1u << SP_PAL_PASTEL) | (1u << SP_PAL_POLICE);
 
+#if SP_USER_PALETTES > 0
+static const uint8_t *userStops[SP_USER_PALETTES];
+static uint8_t userCount[SP_USER_PALETTES];
+
+static bool isUser(uint8_t id)
+{
+    return id >= SP_PAL_USER && id < SP_PAL_USER + SP_USER_PALETTES && userCount[id - SP_PAL_USER];
+}
+
+static SPColor userRamp(const uint8_t *s, uint8_t n, uint8_t pos)
+{
+    if (pos <= s[0])
+        return SmartPixel::Color(s[1], s[2], s[3]);
+    for (uint8_t i = 1; i < n; i++, s += 4)
+    {
+        if (pos <= s[4])
+        {
+            uint8_t t = (uint8_t)(((uint16_t)(pos - s[0]) * 255) / (s[4] - s[0]));
+            return SmartPixel::mix(SmartPixel::Color(s[1], s[2], s[3]), SmartPixel::Color(s[5], s[6], s[7]), t);
+        }
+    }
+    return SmartPixel::Color(s[1], s[2], s[3]);
+}
+#endif
+
+void SPPalettes::setUser(uint8_t slot, const uint8_t *stops, uint8_t count)
+{
+#if SP_USER_PALETTES > 0
+    if (slot >= SP_USER_PALETTES)
+        return;
+    userStops[slot] = stops;
+    userCount[slot] = stops ? count : 0;
+#else
+    (void)slot;
+    (void)stops;
+    (void)count;
+#endif
+}
+
+bool SPPalettes::exists(uint8_t id)
+{
+#if SP_USER_PALETTES > 0
+    if (isUser(id))
+        return true;
+#endif
+    return id < SP_PAL_COUNT;
+}
+
 SPColor SPPalettes::ramp(uint8_t id, uint8_t pos)
 {
+#if SP_USER_PALETTES > 0
+    if (isUser(id))
+        return userRamp(userStops[id - SP_PAL_USER], userCount[id - SP_PAL_USER], pos);
+#endif
     if (id == SP_PAL_RAINBOW || id >= SP_PAL_COUNT)
         return SmartPixel::ColorHSV((uint16_t)pos * 257);
 
@@ -56,7 +108,12 @@ SPColor SPPalettes::ramp(uint8_t id, uint8_t pos)
 
 SPColor SPPalettes::color(uint8_t id, uint8_t pos)
 {
-    if (id >= SP_PAL_COUNT || (kCyclic >> id) & 1)
+    bool loops = id >= SP_PAL_COUNT || ((kCyclic >> id) & 1);
+#if SP_USER_PALETTES > 0
+    if (isUser(id))
+        loops = ramp(id, 0) == ramp(id, 255);
+#endif
+    if (loops)
         return ramp(id, pos);
     return ramp(id, pos < 128 ? (uint8_t)(pos * 2) : (uint8_t)((255 - pos) * 2));
 }

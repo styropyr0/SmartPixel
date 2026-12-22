@@ -332,6 +332,18 @@ static int redOut(const MockDriver &d, int i)
 #endif
 }
 
+static void testLayoutChange()
+{
+    MockDriver d(12);
+    SmartPixel g(d, 4, 3, SP_TOP_LEFT | SP_ROW_MAJOR | SP_PROGRESSIVE);
+    g.begin();
+    CHECK(g.indexOf(1, 1) == 5);
+    g.setLayout(SP_TOP_LEFT | SP_ROW_MAJOR | SP_ZIGZAG);
+    CHECK(g.indexOf(1, 1) == 6);
+    g.setLayout(SP_TOP_LEFT | SP_COL_MAJOR | SP_PROGRESSIVE);
+    CHECK(g.indexOf(1, 1) == 4);
+}
+
 static void testOutput()
 {
     MockDriver d(16);
@@ -962,6 +974,7 @@ int main()
     testRGBW();
     testDrawing();
     testOutput();
+    testLayoutChange();
     testAnimations();
     testEasing();
     testPalettes();

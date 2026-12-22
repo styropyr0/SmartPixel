@@ -155,7 +155,7 @@ public:
   uint8_t getGOffset(void) const { return gOffset; }
   uint8_t getBOffset(void) const { return bOffset; }
   uint8_t getWOffset(void) const { return wOffset; }
-  uint16_t getNumBytes(void) const { return numBytes; }
+  uint32_t getNumBytes(void) const { return numBytes; }
   uint8_t getBrightness(void) const;
   int16_t getPin(void) const { return pin; };
   uint16_t numPixels(void) const { return numLEDs; }
@@ -200,7 +200,7 @@ protected:
 
   bool begun;
   uint16_t numLEDs;
-  uint16_t numBytes;
+  uint32_t numBytes;
   int16_t pin;
   uint8_t brightness;
   uint8_t *pixels;

@@ -93,7 +93,7 @@ bool SmartPixelStrip::begin(void) {
 void SmartPixelStrip::updateLength(uint16_t n) {
   free(pixels);
 
-  numBytes = n * ((wOffset == rOffset) ? 3 : 4);
+  numBytes = (uint32_t)n * ((wOffset == rOffset) ? 3 : 4);
   if ((pixels = (uint8_t *)malloc(numBytes))) {
     memset(pixels, 0, numBytes);
     numLEDs = n;
@@ -1980,9 +1980,9 @@ void SmartPixelStrip::show(void) {
   }
 
   if ((pixels_pattern != NULL) && (pwm != NULL)) {
-    uint16_t pos = 0;
+    uint32_t pos = 0;
 
-    for (uint16_t n = 0; n < numBytes; n++) {
+    for (uint32_t n = 0; n < numBytes; n++) {
       uint8_t pix = pixels[n];
 
       for (uint8_t mask = 0x80; mask > 0; mask >>= 1) {
@@ -2091,7 +2091,7 @@ void SmartPixelStrip::show(void) {
       uint32_t cycStart = DWT->CYCCNT;
       uint32_t cyc = 0;
 
-      for (uint16_t n = 0; n < numBytes; n++) {
+      for (uint32_t n = 0; n < numBytes; n++) {
         uint8_t pix = *p++;
 
         for (uint8_t mask = 0x80; mask; mask >>= 1) {
@@ -3129,7 +3129,7 @@ void SmartPixelStrip::setBrightness(uint8_t b) {
       scale = 65535 / oldBrightness;
     else
       scale = (((uint16_t)newBrightness << 8) - 1) / oldBrightness;
-    for (uint16_t i = 0; i < numBytes; i++) {
+    for (uint32_t i = 0; i < numBytes; i++) {
       c = *ptr;
       *ptr++ = (c * scale) >> 8;
     }

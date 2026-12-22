@@ -321,7 +321,15 @@ void SPEffects::fadeBy(SmartPixel &g, float keep)
         return;
     float k = dtv == 25 ? keep : powf(keep, dtv / 25.0f);
     int a = (int)((1.0f - k) * 256.0f + 0.5f);
-    g.fade(a > 255 ? 255 : (a < 0 ? 0 : (uint8_t)a));
+    uint8_t amount = a > 255 ? 255 : (a < 0 ? 0 : (uint8_t)a);
+    if (!bg)
+    {
+        g.fade(amount);
+        return;
+    }
+    // trails fade into the background, not into black
+    for (uint32_t i = 0; i < g.numPixels(); i++)
+        g.setPixelColor(i, SmartPixel::mix(g.getPixelColor(i), bg, amount));
 }
 
 void SPEffects::addAt(SmartPixel &g, int32_t i, SPColor c, bool ring)
@@ -1224,7 +1232,12 @@ void SPEffects::fxMeteor(SmartPixel &g)
     uint8_t k8 = spU8(iv(0.45f, 0.9f) * 255.0f);
     for (int32_t i = 0; i < N; i++)
         if (SmartPixel::rnd(10) > 3)
-            g.scalePixel(i, k8);
+        {
+            if (bg)
+                g.setPixelColor(i, SmartPixel::mix(bg, g.getPixelColor(i), k8));
+            else
+                g.scalePixel(i, k8);
+        }
     float head = phr(2500) * N;
     SPColor c = SmartPixel::mix(mainColor(), SP_WHITE, 90);
     if (s.prev.valid && fabsf(head - s.prev.pos) < N / 2.0f)
