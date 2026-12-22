@@ -1,11 +1,12 @@
-# SmartPixel
+# SmartPixel: Advanced Driver for NeoPixel LED Arrays
 
 [![CI](https://github.com/styropyr0/SmartPixel/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/styropyr0/SmartPixel/actions/workflows/ci.yml)
 [![Remote control](https://github.com/styropyr0/SmartPixel/actions/workflows/remote.yml/badge.svg?branch=master)](https://github.com/styropyr0/SmartPixel/actions/workflows/remote.yml)
 [![Examples](https://github.com/styropyr0/SmartPixel/actions/workflows/examples.yml/badge.svg?branch=master)](https://github.com/styropyr0/SmartPixel/actions/workflows/examples.yml)
 [![Arduino lint](https://github.com/styropyr0/SmartPixel/actions/workflows/lint.yml/badge.svg?branch=master)](https://github.com/styropyr0/SmartPixel/actions/workflows/lint.yml)
 
-[![Version](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2Fstyropyr0%2FSmartPixel%2Fmaster%2Flibrary.properties&search=version%3D%28.%2B%29&replace=%241&label=version)](library.properties)
+[![Arduino Library Manager](https://www.ardu-badge.com/badge/SmartPixel.svg)](https://www.ardu-badge.com/SmartPixel)
+[![Release](https://img.shields.io/github/v/release/styropyr0/SmartPixel)](https://github.com/styropyr0/SmartPixel/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![Boards](https://img.shields.io/badge/boards-AVR%20%7C%20ESP8266%20%7C%20ESP32-00979D)](#install)
 [![Last commit](https://img.shields.io/github/last-commit/styropyr0/SmartPixel)](https://github.com/styropyr0/SmartPixel/commits/master)
