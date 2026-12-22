@@ -53,7 +53,7 @@
 
 using namespace spx;
 
-SmartPixelNeoPixel leds(1, LED_PIN, NEO_GRB + NEO_KHZ800);
+SmartPixelNeoPixel leds(1, LED_PIN, NEO_RGB + NEO_KHZ800);
 SmartPixel screen(leds, 1, 1);
 Device device(screen, leds);
 
@@ -148,7 +148,7 @@ static uint16_t ledType(uint8_t order, bool white)
     static const neoPixelType rgb[] = {NEO_GRB, NEO_RGB, NEO_BRG, NEO_RBG, NEO_GBR, NEO_BGR};
     static const neoPixelType rgbw[] = {NEO_GRBW, NEO_RGBW, NEO_BRGW, NEO_RBGW, NEO_GBRW, NEO_BGRW};
     if (order > 5)
-        order = 0;
+        order = spx::kOrderRgb;
     return (white ? rgbw[order] : rgb[order]) + NEO_KHZ800;
 }
 

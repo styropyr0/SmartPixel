@@ -15,11 +15,14 @@
 namespace spx
 {
 static const uint8_t kProtocolVersion = 1;
-static const char kFirmwareVersion[] = "1.2.0";
+static const char kFirmwareVersion[] = "1.3.0";
 static const uint8_t kMaxPlaylist = 8;
 static const uint8_t kNameSize = 24;
 static const uint8_t kTextSize = 64;
 static const uint8_t kMaxStops = 8;
+static const uint8_t kOrderRgb = 1;
+static const uint16_t kMaxTextImage = 1280;
+static const uint8_t kMaxTextHeight = 64;
 static const uint8_t kPaletteNameSize = 20;
 static const size_t kConfigSize = 800;
 
@@ -71,6 +74,7 @@ enum Message : uint8_t
     kSetLeds = 0x1C,
     kOpenPairing = 0x1D,
     kSetPalette = 0x1E,
+    kSetTextImage = 0x1F,
     kPixels = 0x20,
     kFill = 0x21,
     kStreamEnd = 0x22,
@@ -290,7 +294,7 @@ struct Config
         rows = r;
         layout = wiring;
         pin = ledPin;
-        order = 0;
+        order = kOrderRgb;
         white = 0;
         power = 1;
         brightness = 40;
@@ -414,6 +418,93 @@ struct Config
 };
 
 /**
+ * @brief Scrolling text in the built-in font, or as a picture of one bit per pixel that the phone has drawn in one of its fonts.
+ */
+class ScrollingText : public SPAnimation
+{
+public:
+    struct Picture
+    {
+        uint8_t *bits;
+        uint16_t width;
+        uint8_t height;
+        uint8_t scale;
+    };
+
+    /** @note Neither the text nor the picture is copied. */
+    ScrollingText(const char *text, uint8_t size, const Picture &picture, SPColor color, uint16_t frameMs, bool loop, SPColor bg)
+        : SPAnimation(frameMs), text(text), picture(picture), color(color), bg(bg), size(size), loop(loop) {}
+
+    /** @brief Column of the left edge of the text. */
+    int32_t position() const { return x; }
+
+    /** @brief Makes the next start go on from here instead of from the right edge. */
+    void continueFrom(int32_t column)
+    {
+        x = column;
+        moved = true;
+    }
+
+    /** @brief Puts the text just outside the right edge. */
+    void start(SmartPixel &g, uint32_t now) override
+    {
+        (void)now;
+        if (!moved || x > (int32_t)g.width())
+            x = g.width();
+        moved = false;
+        g.fill(bg);
+    }
+
+    /** @brief Draws the text one pixel further to the left. */
+    void draw(SmartPixel &g, uint32_t now) override
+    {
+        (void)now;
+        g.fill(bg);
+        int32_t length;
+        if (picture.bits)
+        {
+            length = (int32_t)picture.width * picture.scale;
+            drawPicture(g);
+        }
+        else
+        {
+            g.setTextSize(size);
+            g.setTextWrap(false);
+            g.setTextColor(color);
+            g.setCursor((int16_t)x, ((int16_t)g.height() - 7 * size) / 2);
+            g.print(text);
+            length = g.textWidth(text);
+        }
+        x--;
+        if (x < -length)
+        {
+            if (loop)
+                x = g.width();
+            else
+                done = true;
+        }
+    }
+
+private:
+    void drawPicture(SmartPixel &g) const
+    {
+        const uint8_t stride = (uint8_t)((picture.height + 7) / 8), scale = picture.scale;
+        const int32_t top = ((int32_t)g.height() - (int32_t)picture.height * scale) / 2;
+        for (int32_t c = x < 0 ? -x / scale : 0; c < picture.width && x + c * scale < (int32_t)g.width(); c++)
+            for (uint8_t r = 0; r < picture.height; r++)
+                if (picture.bits[c * stride + (r >> 3)] >> (r & 7) & 1)
+                    g.fillRect((int16_t)(x + c * scale), (int16_t)(top + (int32_t)r * scale), scale, scale, color);
+    }
+
+    const char *text;
+    Picture picture;
+    SPColor color, bg;
+    uint8_t size;
+    bool loop, moved = false;
+    int32_t x = 0;
+};
+
+/**
  * @brief Where the answers to a message go.
  */
 struct Reply
@@ -458,6 +549,7 @@ public:
     ~Device()
     {
         delete text;
+        free(picture.bits);
     }
 
     /** @brief Applies a configuration (loaded from flash, or the defaults) and starts playing. */
@@ -595,7 +687,10 @@ public:
             finish(type, doSetBackground(r), reply);
             break;
         case kSetText:
-            finish(type, doSetText(r, now), reply);
+            finish(type, doSetText(r, now, false), reply);
+            break;
+        case kSetTextImage:
+            finish(type, doSetText(r, now, true), reply);
             break;
         case kSetPlaylist:
             finish(type, doSetPlaylist(r, now), reply);
@@ -757,6 +852,7 @@ private:
         w.u8(cfg.order);
         w.u8(SP_USER_PALETTES);
         w.u8(kMaxStops);
+        w.u16(kMaxTextImage);
         reply.send(reply.ctx, m, w.n);
     }
 
@@ -902,6 +998,31 @@ private:
 
     void style(SPEffects &e) const
     {
+        styleColors(e);
+        e.setSpeed(cfg.speed);
+        e.setIntensity(cfg.intensity);
+        e.setBackground(rgb(cfg.background));
+        e.setReverse(cfg.flags & Config::kFlagReverse);
+        e.setEasing(cfg.easing);
+        e.setFrameRate(cfg.fps);
+    }
+
+    // The effect on the panel, which in a playlist is the item that is playing. Its own settings return when the list starts again
+    SPEffects &showing()
+    {
+        return mode == kModePlaylist && player.index() < cfg.playlistCount ? listFx[player.index()] : fx;
+    }
+
+    // Settings that all effects share
+    template <typename F> void forAll(F change)
+    {
+        change(fx);
+        for (uint8_t i = 0; i < kMaxPlaylist; i++)
+            change(listFx[i]);
+    }
+
+    void styleColors(SPEffects &e) const
+    {
         e.setPalette(cfg.palette);
         if (cfg.nColors == 1)
             e.setColor(rgb(cfg.colors));
@@ -909,12 +1030,6 @@ private:
             e.setColors(rgb(cfg.colors), rgb(cfg.colors + 3));
         else if (cfg.nColors >= 3)
             e.setColors(rgb(cfg.colors), rgb(cfg.colors + 3), rgb(cfg.colors + 6));
-        e.setSpeed(cfg.speed);
-        e.setIntensity(cfg.intensity);
-        e.setBackground(rgb(cfg.background));
-        e.setReverse(cfg.flags & Config::kFlagReverse);
-        e.setEasing(cfg.easing);
-        e.setFrameRate(cfg.fps);
     }
 
     void styleEntry(SPEffects &e, const PlaylistItem &item) const
@@ -955,8 +1070,10 @@ private:
         style(fx);
     }
 
-    void applyMode(uint32_t now)
+    // goOn: something about the panel or the text has changed, what is playing goes on from where it is
+    void applyMode(uint32_t now, bool goOn = false)
     {
+        const uint8_t item = goOn && mode == kModePlaylist ? player.index() : 0;
         player.setTransition(0);
         player.setShuffle(false);
         if (!cfg.power)
@@ -990,11 +1107,13 @@ private:
                 else
                     player.add(listFx[i], ms);
             }
+            for (uint8_t i = 0; i < item && i + 1 < cfg.playlistCount; i++)
+                player.next();
             player.setTransition(cfg.transitionMs);
             player.setShuffle(cfg.flags & Config::kFlagShuffle);
             break;
         case kModeText:
-            playText();
+            playText(goOn);
             break;
         case kModeStream:
             player.stop();
@@ -1012,13 +1131,17 @@ private:
         player.play(fx);
     }
 
-    void playText()
+    void playText(bool goOn)
     {
         player.stop();
+        const bool resume = goOn && text && !text->finished();
+        const int32_t place = resume ? text->position() : 0;
         delete text;
         uint16_t ms = (uint16_t)(150 - (uint32_t)cfg.textSpeed * 140 / 255);
-        text = new SPScrollText(cfg.text, rgb(cfg.textColor), cfg.textSize ? cfg.textSize : 1, ms, cfg.textFlags & 1,
-                                rgb(cfg.textBackground));
+        text = new ScrollingText(cfg.text, cfg.textSize ? cfg.textSize : 1, picture, rgb(cfg.textColor), ms, cfg.textFlags & 1,
+                                 rgb(cfg.textBackground));
+        if (resume)
+            text->continueFrom(place);
         player.play(*text);
     }
 
@@ -1092,10 +1215,12 @@ private:
         case kSpeed:
             cfg.speed = (uint8_t)value;
             fx.setSpeed(cfg.speed);
+            showing().setSpeed(cfg.speed);
             break;
         case kIntensity:
             cfg.intensity = (uint8_t)value;
             fx.setIntensity(cfg.intensity);
+            showing().setIntensity(cfg.intensity);
             break;
         case kPalette:
             if (value != SP_PAL_AUTO && !SPPalettes::exists((uint8_t)value))
@@ -1103,22 +1228,23 @@ private:
             cfg.palette = (uint8_t)value;
             cfg.nColors = 0;
             fx.setPalette(cfg.palette);
+            showing().setPalette(cfg.palette);
             break;
         case kReverse:
             setFlag(Config::kFlagReverse, value);
-            fx.setReverse(value != 0);
+            forAll([&](SPEffects &e) { e.setReverse(value != 0); });
             break;
         case kFps:
             if (value < 1 || value > 100)
                 return kBadArguments;
             cfg.fps = (uint8_t)value;
-            fx.setFrameRate(cfg.fps);
+            forAll([&](SPEffects &e) { e.setFrameRate(cfg.fps); });
             break;
         case kEasing:
             if (value >= SP_EASE_COUNT)
                 return kBadArguments;
             cfg.easing = (uint8_t)value;
-            fx.setEasing(cfg.easing);
+            forAll([&](SPEffects &e) { e.setEasing(cfg.easing); });
             break;
         case kGamma:
             setFlag(Config::kFlagGamma, value);
@@ -1130,7 +1256,7 @@ private:
             cfg.rotation = (uint8_t)value;
             screen.setRotation(cfg.rotation);
             reinitEffects();
-            applyMode(now);
+            applyMode(now, true);
             break;
         case kMirror:
             cfg.mirror = (uint8_t)(value & 3);
@@ -1198,10 +1324,8 @@ private:
         for (uint8_t i = 0; i < n * 3; i++)
             cfg.colors[i] = r.u8();
         cfg.nColors = n;
-        if (n == 0)
-            fx.setPalette(cfg.palette);
-        else
-            style(fx);
+        styleColors(fx);
+        styleColors(showing());
         return kOk;
     }
 
@@ -1211,11 +1335,12 @@ private:
             cfg.background[i] = r.u8();
         if (!r.ok)
             return kBadArguments;
-        fx.setBackground(rgb(cfg.background));
+        forAll([&](SPEffects &e) { e.setBackground(rgb(cfg.background)); });
         return kOk;
     }
 
-    uint8_t doSetText(Reader &r, uint32_t now)
+    // With a picture the text itself is only kept for the next start of the board, which shows it in the built-in font
+    uint8_t doSetText(Reader &r, uint32_t now, bool withImage)
     {
         uint8_t flags = r.u8();
         uint8_t size = r.u8();
@@ -1229,6 +1354,31 @@ private:
         r.str(buf, sizeof(buf));
         if (!r.ok || size < 1 || size > 4)
             return kBadArguments;
+        uint8_t *image = 0;
+        uint8_t scale = 1, height = 0;
+        uint16_t width = 0;
+        if (withImage)
+        {
+            scale = r.u8();
+            height = r.u8();
+            width = r.u16();
+            size_t bytes = (size_t)width * ((height + 7) / 8);
+            if (!r.ok || scale < 1 || scale > 16 || height < 1 || height > kMaxTextHeight || bytes < 1 || bytes > kMaxTextImage ||
+                r.left() != bytes)
+                return kBadArguments;
+            image = (uint8_t *)malloc(bytes);
+            if (!image)
+                return kTooBig;
+            for (size_t i = 0; i < bytes; i++)
+                image[i] = r.u8();
+        }
+        const bool same = mode == kModeText && !strcmp(cfg.text, buf);
+        player.stop();
+        free(picture.bits);
+        picture.bits = image;
+        picture.width = width;
+        picture.height = height;
+        picture.scale = scale;
         cfg.textFlags = flags;
         cfg.textSize = size;
         cfg.textSpeed = speed;
@@ -1236,7 +1386,7 @@ private:
         memcpy(cfg.textBackground, bg, 3);
         strcpy(cfg.text, buf);
         mode = cfg.mode = kModeText;
-        applyMode(now);
+        applyMode(now, same);
         return kOk;
     }
 
@@ -1325,7 +1475,7 @@ private:
             screen.updateLength(cfg.cols, cfg.rows);
         }
         reinitEffects();
-        applyMode(now);
+        applyMode(now, true);
         return ok ? kOk : kTooBig;
     }
 
@@ -1348,7 +1498,7 @@ private:
         cfg.white = white ? 1 : 0;
         applyHardware();
         reinitEffects();
-        applyMode(now);
+        applyMode(now, true);
         return kOk;
     }
 
@@ -1423,7 +1573,8 @@ private:
     SPEffects fx;
     SPEffects listFx[kMaxPlaylist];
     SPPlayer player;
-    SPScrollText *text;
+    ScrollingText *text;
+    ScrollingText::Picture picture = {0, 0, 0, 1};
     SPAnimation *overlay;
     uint8_t mode = kModeEffect;
     uint8_t previousMode;

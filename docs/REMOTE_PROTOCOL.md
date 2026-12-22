@@ -132,9 +132,10 @@ that changes something is answered with the new `STATE`; a message that is refus
 | 19 | SET_KEY | 16 bytes, the new key. Other phones have to pair again |
 | 1A | FACTORY_RESET | clears settings, key and Wi-Fi |
 | 1B | SET_GRID | `columns u16, rows u16, layout flags`. Up to 65535 LEDs and 32767 per side. Status 3 if the board does not have the memory, it then keeps its old grid. A fresh board reports 1 x 1, which tells the app to ask for the size |
-| 1C | SET_LEDS | `pin, color order (0..5: GRB RGB BRG RBG GBR BGR), white (0/1)` |
+| 1C | SET_LEDS | `pin, color order (0..5: GRB RGB BRG RBG GBR BGR), white (0/1)`. A fresh board starts with RGB |
 | 1D | OPEN_PAIRING | shows a new PIN for 2 minutes so another phone can pair |
-| 1E | SET_PALETTE | `slot, colors (2..8), (position, RGB) * colors, name length, name`, positions rising. 0 colors removes it. INFO ends with the number of slots and of colors per palette |
+| 1E | SET_PALETTE | `slot, colors (2..8), (position, RGB) * colors, name length, name`, positions rising. 0 colors removes it. INFO has the number of slots and of colors per palette |
+| 1F | SET_TEXT_IMAGE | the same as SET_TEXT, then `scale (1..16), height (1..64), width u16, bits`: the text drawn by the app in a font of its own, one bit per pixel. Column after column from the left, `(height + 7) / 8` bytes each, lowest bit on top. The picture is not saved: after a restart the board shows the text in its built-in font. INFO ends with the most bytes it takes (u16, 1280) |
 | 20 | PIXELS | `flags, start u16, count u16, data`. Flags: bit0 show now, bit1 RGB565 instead of RGB888. Index is `y * width + x`. Not answered. |
 | 21 | FILL | `flags, RGB`, fills the whole grid |
 | 22 | STREAM_END | back to the animation |

@@ -2,19 +2,25 @@
 #define SPCRYPTO_H
 
 // Crypto helpers for the remote control protocol. The ESP8266 core ships BearSSL, which is used there and on a PC for
-// testing. The ESP32 core has mbedTLS instead (HMAC and AES-GCM, with hardware acceleration), and X25519 comes from
-// SPCurve25519.h. Both give the same bytes, the tests check that. Nothing here touches the hardware.
+// testing. The ESP32 core has mbedTLS instead (HMAC and AES-GCM, with hardware acceleration), which from core 4.0 on is only
+// reached through the PSA API, and X25519 comes from SPCurve25519.h. All of them give the same bytes. Nothing here touches the hardware.
 
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
 
-#if defined(ESP32)
+#if defined(ESP32) && __has_include(<mbedtls/gcm.h>)
 #include <mbedtls/gcm.h>
 #include <mbedtls/md.h>
 
 #include "SPCurve25519.h"
 #define SPX_MBEDTLS 1
+#elif defined(ESP32) || defined(SPX_PSA)
+#include <psa/crypto.h>
+
+#include "SPCurve25519.h"
+#undef SPX_PSA
+#define SPX_PSA 1
 #elif defined(ESP8266)
 #include <bearssl/bearssl.h>
 #else
@@ -26,6 +32,23 @@ namespace spx
 static const size_t kKeySize = 16;
 static const size_t kTagSize = 16;
 static const size_t kNonceSize = 12;
+
+#if defined(SPX_PSA)
+/**
+ * @brief Hands a key to the PSA library. Release it with psa_destroy_key().
+ */
+inline psa_key_id_t psaKey(const uint8_t *key, size_t len, psa_key_type_t type, psa_algorithm_t alg, psa_key_usage_t usage)
+{
+    psa_crypto_init();
+    psa_key_attributes_t attr = PSA_KEY_ATTRIBUTES_INIT;
+    psa_set_key_type(&attr, type);
+    psa_set_key_algorithm(&attr, alg);
+    psa_set_key_usage_flags(&attr, usage);
+    psa_key_id_t id = PSA_KEY_ID_NULL;
+    psa_import_key(&attr, key, len, &id);
+    return id;
+}
+#endif
 
 /**
  * @brief HMAC-SHA256 over several pieces of data.
@@ -43,6 +66,19 @@ inline void hmacSha256(const uint8_t *key, size_t keyLen, const uint8_t *const *
             mbedtls_md_hmac_update(&ctx, parts[i], lens[i]);
     mbedtls_md_hmac_finish(&ctx, out);
     mbedtls_md_free(&ctx);
+#elif defined(SPX_PSA)
+    const psa_algorithm_t alg = PSA_ALG_HMAC(PSA_ALG_SHA_256);
+    psa_key_id_t id = psaKey(key, keyLen, PSA_KEY_TYPE_HMAC, alg, PSA_KEY_USAGE_SIGN_MESSAGE);
+    psa_mac_operation_t op = PSA_MAC_OPERATION_INIT;
+    bool ok = psa_mac_sign_setup(&op, id, alg) == PSA_SUCCESS;
+    for (int i = 0; ok && i < count; i++)
+        ok = !lens[i] || psa_mac_update(&op, parts[i], lens[i]) == PSA_SUCCESS;
+    size_t made = 0;
+    ok = ok && psa_mac_sign_finish(&op, out, 32, &made) == PSA_SUCCESS && made == 32;
+    psa_mac_abort(&op);
+    psa_destroy_key(id);
+    if (!ok)
+        psa_generate_random(out, 32);
 #else
     br_hmac_key_context kc;
     br_hmac_key_init(&kc, &br_sha256_vtable, key, keyLen);
@@ -82,7 +118,7 @@ static const size_t kProofSize = 16;
  */
 inline bool x25519(const uint8_t *scalar, const uint8_t *point, uint8_t *out)
 {
-#if defined(SPX_MBEDTLS)
+#if defined(SPX_MBEDTLS) || defined(SPX_PSA)
     uint8_t buf[kPointSize];
     curve25519::scalarMult(buf, scalar, point);
     uint8_t any = 0;
@@ -145,6 +181,7 @@ inline void pinMac(const uint8_t *pairKeyBytes, const char *label, const char *p
 
 /**
  * @brief Encrypts data in place with AES-128-GCM and writes the 16 byte tag.
+ * @param tag Has to follow the data directly, as in a packet.
  */
 inline void gcmSeal(const uint8_t *key, const uint8_t *nonce, const uint8_t *aad, size_t aadLen, uint8_t *data, size_t len,
                     uint8_t *tag)
@@ -155,6 +192,17 @@ inline void gcmSeal(const uint8_t *key, const uint8_t *nonce, const uint8_t *aad
     mbedtls_gcm_setkey(&gc, MBEDTLS_CIPHER_ID_AES, key, (unsigned int)(kKeySize * 8));
     mbedtls_gcm_crypt_and_tag(&gc, MBEDTLS_GCM_ENCRYPT, len, nonce, kNonceSize, aad, aadLen, data, data, kTagSize, tag);
     mbedtls_gcm_free(&gc);
+#elif defined(SPX_PSA)
+    psa_key_id_t id = psaKey(key, kKeySize, PSA_KEY_TYPE_AES, PSA_ALG_GCM, PSA_KEY_USAGE_ENCRYPT);
+    size_t made = 0;
+    bool ok = tag == data + len && psa_aead_encrypt(id, PSA_ALG_GCM, nonce, kNonceSize, aad, aadLen, data, len, data, len + kTagSize,
+                                                    &made) == PSA_SUCCESS;
+    psa_destroy_key(id);
+    if (!ok)
+    {
+        memset(data, 0, len);
+        memset(tag, 0, kTagSize);
+    }
 #else
     br_aes_ct_ctr_keys bc;
     br_aes_ct_ctr_init(&bc, key, kKeySize);
@@ -169,7 +217,7 @@ inline void gcmSeal(const uint8_t *key, const uint8_t *nonce, const uint8_t *aad
 }
 
 /**
- * @brief Decrypts data in place and checks the tag.
+ * @brief Decrypts data in place and checks the tag, which has to follow the data directly.
  * @return False if the packet was not made with this key. The data is wiped in that case.
  */
 inline bool gcmOpen(const uint8_t *key, const uint8_t *nonce, const uint8_t *aad, size_t aadLen, uint8_t *data, size_t len,
@@ -181,6 +229,15 @@ inline bool gcmOpen(const uint8_t *key, const uint8_t *nonce, const uint8_t *aad
     mbedtls_gcm_setkey(&gc, MBEDTLS_CIPHER_ID_AES, key, (unsigned int)(kKeySize * 8));
     bool ok = mbedtls_gcm_auth_decrypt(&gc, len, nonce, kNonceSize, aad, aadLen, tag, kTagSize, data, data) == 0;
     mbedtls_gcm_free(&gc);
+    if (!ok)
+        memset(data, 0, len);
+    return ok;
+#elif defined(SPX_PSA)
+    psa_key_id_t id = psaKey(key, kKeySize, PSA_KEY_TYPE_AES, PSA_ALG_GCM, PSA_KEY_USAGE_DECRYPT);
+    size_t made = 0;
+    bool ok = tag == data + len && psa_aead_decrypt(id, PSA_ALG_GCM, nonce, kNonceSize, aad, aadLen, data, len + kTagSize, data, len,
+                                                    &made) == PSA_SUCCESS && made == len;
+    psa_destroy_key(id);
     if (!ok)
         memset(data, 0, len);
     return ok;

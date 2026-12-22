@@ -1231,6 +1231,139 @@ static void testTcp()
     CHECK(rig.net.sent.empty());
 }
 
+static void testTextImage()
+{
+    Rig rig;
+    CHECK(rig.connect());
+    // 3 columns of 10 rows, two bytes each: a full column, an empty one and only the lowest pixel
+    const Bytes good = {kSetTextImage, 1, 2, 255, 1, 2, 3, 0, 0, 0, 2, 'H', 'i', 1, 10, 0, 3, 0xFF, 0x03, 0, 0, 0, 0x02};
+    Bytes st = rig.askOne(good);
+    CHECK(st.size() == S_LENGTH && st[S_MODE] == kModeText);
+    CHECK(std::string(rig.dev.cfg.text) == "Hi" && rig.dev.cfg.textSize == 2);
+
+    // it enters on the right, 3 pixels above the middle of the 16 rows
+    const SPColor c = SmartPixel::Color(1, 2, 3);
+    bool whole = false;
+    for (int i = 0; i < 100 && !whole; i++)
+    {
+        rig.run(10);
+        if (rig.screen.getPixel(13, 3) != c)
+            continue;
+        whole = true;
+        for (int16_t y = 0; y < 16; y++)
+        {
+            CHECK(rig.screen.getPixel(13, y) == (y >= 3 && y < 13 ? c : 0));
+            CHECK(rig.screen.getPixel(14, y) == 0);
+            CHECK(rig.screen.getPixel(15, y) == (y == 12 ? c : 0));
+        }
+    }
+    CHECK(whole);
+    rig.run(3000); // leaves on the left and starts again
+
+    // twice as big, then larger than the panel
+    Bytes m = good;
+    m[13] = 2;
+    CHECK(rig.askOne(m).size() == S_LENGTH);
+    rig.run(1500);
+    m[13] = 16;
+    CHECK(rig.askOne(m).size() == S_LENGTH);
+    rig.run(3000);
+
+    // bad ones: scale, height, no width, a byte too few and one too many
+    m = good, m[13] = 0;
+    CHECK(rig.askOne(m)[2] == kBadArguments);
+    m = good, m[14] = 65;
+    CHECK(rig.askOne(m)[2] == kBadArguments);
+    m = good, m[16] = 0;
+    CHECK(rig.askOne(m)[2] == kBadArguments);
+    m = good, m.pop_back();
+    CHECK(rig.askOne(m)[2] == kBadArguments);
+    m = good, m.push_back(0);
+    CHECK(rig.askOne(m)[2] == kBadArguments);
+    rig.run(500);
+
+    // the largest one fits a packet together with the longest text
+    m = {kSetTextImage, 0, 4, 255, 9, 9, 9, 0, 0, 0, kTextSize - 1};
+    m.insert(m.end(), kTextSize - 1, 'x');
+    for (uint8_t v : {1, 16, kMaxTextImage / 2 >> 8, kMaxTextImage / 2 & 255})
+        m.push_back(v);
+    m.insert(m.end(), kMaxTextImage, 0xFF);
+    CHECK(m.size() <= kMaxMessage);
+    CHECK(rig.askOne(m).size() == S_LENGTH);
+    rig.run(500);
+
+    // it comes back after an effect, and plain text replaces it
+    rig.askOne(setParam(kMode, kModeEffect));
+    rig.run(100);
+    CHECK(rig.askOne(setParam(kMode, kModeText))[S_MODE] == kModeText);
+    rig.run(100);
+    CHECK(rig.askOne(M({kSetText, 1, 1, 200, 255, 255, 255, 0, 0, 0, 1, 'a'})).size() == S_LENGTH);
+    rig.run(100);
+}
+
+// Changes have to show in what is playing, not only the next time something starts
+static void testLiveChanges()
+{
+    Rig rig;
+    CHECK(rig.connect());
+    auto allAre = [&](SPColor c) {
+        for (int16_t y = 0; y < (int16_t)rig.screen.height(); y++)
+            for (int16_t x = 0; x < (int16_t)rig.screen.width(); x++)
+                if (rig.screen.getPixel(x, y) != c)
+                    return false;
+        return true;
+    };
+    rig.askOne(setParam(kGamma, 0));
+    rig.askOne(M({kSet, kTransition, 0, 0}));
+    CHECK(rig.dev.cfg.order == kOrderRgb); // what a fresh board starts with
+    // two solid items of 60 seconds
+    Bytes list = {kSetPlaylist, 2, SP_FX_SOLID, 0, 60, 128, 128, SP_PAL_AUTO, SP_FX_SOLID, 0, 60, 128, 128, SP_PAL_AUTO};
+    CHECK(rig.askOne(list)[S_MODE] == kModePlaylist);
+    rig.run(200);
+    rig.askOne(M({kSetColors, 1, 10, 20, 30}));
+    rig.run(200);
+    CHECK(allAre(SmartPixel::Color(10, 20, 30)));
+
+    // the second item goes on after a change of the grid, the wiring or the rotation, and fills the new grid
+    rig.askOne(setParam(kNext, 0));
+    rig.run(200);
+    CHECK(rig.askOne(M({kGetState}))[S_PL_INDEX] == 1);
+    rig.askOne(M({kSetGrid, 0, 1, 0, 50, 0}));
+    rig.run(200);
+    CHECK(rig.askOne(M({kGetState}))[S_PL_INDEX] == 1);
+    CHECK(rig.screen.width() == 1 && rig.screen.height() == 50 && allAre(SmartPixel::Color(10, 20, 30)));
+    rig.askOne(M({kSetGrid, 0, 8, 0, 8, SP_ZIGZAG}));
+    rig.askOne(setParam(kRotation, 1));
+    rig.run(200);
+    CHECK(rig.askOne(M({kGetState}))[S_PL_INDEX] == 1);
+    CHECK(rig.screen.width() == 8 && allAre(SmartPixel::Color(10, 20, 30)));
+
+    // text keeps its place when only its look changes, and starts over with other words
+    const Bytes text = {kSetText, 1, 1, 255, 9, 9, 9, 0, 0, 0, 4, 'I', 'I', 'I', 'I'};
+    rig.askOne(text);
+    rig.run(150);
+    auto lit = [&](SPColor c) {
+        int n = 0;
+        for (int16_t y = 0; y < 8; y++)
+            for (int16_t x = 0; x < 8; x++)
+                n += rig.screen.getPixel(x, y) == c;
+        return n;
+    };
+    CHECK(lit(SmartPixel::Color(9, 9, 9)) > 7);
+    Bytes other = text;
+    other[4] = 77;
+    rig.askOne(other);
+    rig.run(20);
+    CHECK(lit(SmartPixel::Color(77, 9, 9)) > 7);
+    rig.askOne(M({kSetGrid, 0, 8, 0, 9, 0}));
+    rig.run(20);
+    CHECK(lit(SmartPixel::Color(77, 9, 9)) > 7);
+    other[11] = 'l';
+    rig.askOne(other);
+    rig.run(20);
+    CHECK(lit(SmartPixel::Color(77, 9, 9)) == 0);
+}
+
 static void testFuzz()
 {
     Rig rig;
@@ -1240,7 +1373,7 @@ static void testFuzz()
 
     // random messages inside a valid session, as a hostile but authenticated client could send
     const uint8_t types[] = {kPing, kGetInfo, kGetState, kGetEffects, kGetPalettes, kGetPlaylist, kSet, kSetColors, kSetBackground,
-                             kSetText, kSetPlaylist, kSave, kSetName, kSetWifi, kSetKey, kSetGrid, kSetLeds, kPixels, kFill,
+                             kSetText, kSetTextImage, kSetPlaylist, kSave, kSetName, kSetWifi, kSetKey, kSetGrid, kSetLeds, kPixels, kFill,
                              kStreamEnd, 0, 0x7F, 0xFF};
     for (int i = 0; i < 20000; i++)
     {
@@ -1294,6 +1427,8 @@ int main()
     testSettings();
     testLargeGrids();
     testTcp();
+    testTextImage();
+    testLiveChanges();
     testFuzz();
     printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
