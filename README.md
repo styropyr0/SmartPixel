@@ -22,16 +22,16 @@
 </p>
 
 <p align="center">
-  <a href="https://pub-3b102de89d7542a8bfd005af12dd955c.r2.dev/SmartPixel.apk">
-    <img src="https://img.shields.io/badge/Download-Android%20APK-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Download SmartPixel Android APK">
-  </a>
-</p>
-
-<p align="center">
   <img src="https://raw.githubusercontent.com/styropyr0/SmartPixel-App/main/docs/control.png" width="180" alt="Control">
   <img src="https://raw.githubusercontent.com/styropyr0/SmartPixel-App/main/docs/draw.png" width="180" alt="Draw">
   <img src="https://raw.githubusercontent.com/styropyr0/SmartPixel-App/main/docs/text.png" width="180" alt="Text">
   <img src="https://raw.githubusercontent.com/styropyr0/SmartPixel-App/main/docs/settings.png" width="180" alt="Settings">
+</p>
+
+<p align="center">
+  <a href="https://pub-3b102de89d7542a8bfd005af12dd955c.r2.dev/SmartPixel.apk">
+    <img src="https://img.shields.io/badge/Download-Android%20APK-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Download SmartPixel Android APK">
+  </a>
 </p>
 
 Use a chain of addressable LEDs as a screen. You tell it how many columns and rows there are and how the
