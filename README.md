@@ -13,7 +13,6 @@
 [![Open issues](https://img.shields.io/github/issues/styropyr0/SmartPixel)](https://github.com/styropyr0/SmartPixel/issues)
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/styropyr0/SmartPixel-App/main/docs/devices.png" width="120" alt="Devices">
   <img src="https://raw.githubusercontent.com/styropyr0/SmartPixel-App/main/docs/control.png" width="120" alt="Control">
   <img src="https://raw.githubusercontent.com/styropyr0/SmartPixel-App/main/docs/draw.png" width="120" alt="Draw">
   <img src="https://raw.githubusercontent.com/styropyr0/SmartPixel-App/main/docs/text.png" width="120" alt="Text">
