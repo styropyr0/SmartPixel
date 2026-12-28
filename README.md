@@ -12,12 +12,12 @@
 [![Last commit](https://img.shields.io/github/last-commit/styropyr0/SmartPixel)](https://github.com/styropyr0/SmartPixel/commits/master)
 [![Open issues](https://img.shields.io/github/issues/styropyr0/SmartPixel)](https://github.com/styropyr0/SmartPixel/issues)
 
-<p align="center" style="white-space: nowrap;">
-  <img src="https://raw.githubusercontent.com/styropyr0/SmartPixel-App/main/docs/devices.png" width="180" alt="Devices">
-  <img src="https://raw.githubusercontent.com/styropyr0/SmartPixel-App/main/docs/control.png" width="180" alt="Control">
-  <img src="https://raw.githubusercontent.com/styropyr0/SmartPixel-App/main/docs/draw.png" width="180" alt="Draw">
-  <img src="https://raw.githubusercontent.com/styropyr0/SmartPixel-App/main/docs/text.png" width="180" alt="Text">
-  <img src="https://raw.githubusercontent.com/styropyr0/SmartPixel-App/main/docs/settings.png" width="180" alt="Settings">
+<p align="center">
+  <img src="https://raw.githubusercontent.com/styropyr0/SmartPixel-App/main/docs/devices.png" width="120" alt="Devices">
+  <img src="https://raw.githubusercontent.com/styropyr0/SmartPixel-App/main/docs/control.png" width="120" alt="Control">
+  <img src="https://raw.githubusercontent.com/styropyr0/SmartPixel-App/main/docs/draw.png" width="120" alt="Draw">
+  <img src="https://raw.githubusercontent.com/styropyr0/SmartPixel-App/main/docs/text.png" width="120" alt="Text">
+  <img src="https://raw.githubusercontent.com/styropyr0/SmartPixel-App/main/docs/settings.png" width="120" alt="Settings">
 </p>
 
 Use a chain of addressable LEDs as a screen. You tell it how many columns and rows there are and how the
