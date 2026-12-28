@@ -13,6 +13,21 @@
 [![Open issues](https://img.shields.io/github/issues/styropyr0/SmartPixel)](https://github.com/styropyr0/SmartPixel/issues)
 
 <p align="center">
+  <em>
+    Screenshots from <a href="https://github.com/styropyr0/SmartPixel-App">SmartPixel-App</a>,
+    connected to an ESP8266 running the
+    <a href="https://github.com/styropyr0/SmartPixel/tree/master/examples/RemoteControl">RemoteControl</a>
+    example sketch.
+  </em>
+</p>
+
+<p align="center">
+  <a href="https://pub-3b102de89d7542a8bfd005af12dd955c.r2.dev/SmartPixel.apk">
+    <img src="https://img.shields.io/badge/Download-Android%20APK-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Download SmartPixel Android APK">
+  </a>
+</p>
+
+<p align="center">
   <img src="https://raw.githubusercontent.com/styropyr0/SmartPixel-App/main/docs/control.png" width="180" alt="Control">
   <img src="https://raw.githubusercontent.com/styropyr0/SmartPixel-App/main/docs/draw.png" width="180" alt="Draw">
   <img src="https://raw.githubusercontent.com/styropyr0/SmartPixel-App/main/docs/text.png" width="180" alt="Text">
